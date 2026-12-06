@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#17233b"/>
+      <stop offset="100%" stop-color="#0b0f19"/>
+    </linearGradient>
+    <linearGradient id="pulse" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="60%" stop-color="#60a5fa"/>
+      <stop offset="100%" stop-color="#a78bfa"/>
+    </linearGradient>
+    <linearGradient id="fill" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="dotGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Rounded dark badge -->
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#bg)" stroke="#38bdf8" stroke-opacity="0.28" stroke-width="2"/>
+
+  <!-- Subtle telemetry baseline grid -->
+  <line x1="10" y1="45" x2="54" y2="45" stroke="#94a3b8" stroke-opacity="0.16" stroke-width="1.5" stroke-linecap="round"/>
+
+  <!-- Subtle area fill under telemetry pulse -->
+  <path d="M9 38 L19 38 L24 27 L30 46 L37 17 L43 38 L55 38 L55 52 L9 52 Z" fill="url(#fill)"/>
+
+  <!-- Telemetry heartbeat / sparkline waveform -->
+  <path d="M9 38 L19 38 L24 27 L30 46 L37 17 L43 38 L55 38"
+        fill="none"
+        stroke="url(#pulse)"
+        stroke-width="4.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"/>
+
+  <!-- Live status indicator dot -->
+  <circle cx="49" cy="15" r="8" fill="url(#dotGlow)"/>
+  <circle cx="49" cy="15" r="4.2" fill="#10b981"/>
+</svg>

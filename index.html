@@ -3,11 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0b0f19">
 <title>Node Telemetry</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" href="/favicon.ico" sizes="any">
 <style>
   :root {
     --bg: #0b0f19;
-    --card: rgba(20, 27, 45, 0.72);
+    --card: rgba(18, 25, 43, 0.88);
     --border: rgba(255, 255, 255, 0.08);
     --text: #e2e8f0;
     --muted: #94a3b8;
@@ -30,28 +33,38 @@
     display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem;
     margin-bottom: 1.75rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border);
   }
-  .header-left { display: flex; align-items: baseline; gap: 1.25rem; flex-wrap: wrap; }
+  .header-left { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+  .brand { display: inline-flex; align-items: center; gap: 0.65rem; }
+  .brand-icon { width: 28px; height: 28px; display: block; flex-shrink: 0; }
   h1 { font-size: 1.35rem; font-weight: 700; letter-spacing: 0.06em; }
+  .host-badge {
+    font-size: 0.76rem; font-weight: 600; color: var(--accent);
+    background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.22);
+    padding: 2px 9px; border-radius: 99px; display: none;
+  }
   .sys-meta { font-size: 0.82rem; color: var(--muted); font-variant-numeric: tabular-nums; }
   .status-dot {
     display: inline-flex; align-items: center; gap: 8px; font-size: 0.82rem; font-weight: 600; color: var(--green);
   }
   .status-dot::before {
-    content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--green);
-    box-shadow: 0 0 8px var(--green);
+    content: ""; width: 8px; height: 8px; border-radius: 50%;
+    background: currentColor; box-shadow: 0 0 8px currentColor;
   }
   .grid-metrics {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
     gap: 1.25rem; margin-bottom: 1.5rem;
   }
   .grid-tables {
-    display: grid; grid-template-columns: 1.35fr 1fr; gap: 1.25rem;
+    display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 1.25rem;
   }
-  @media (max-width: 960px) { .grid-tables { grid-template-columns: 1fr; } }
+  @media (max-width: 960px) { .grid-tables { grid-template-columns: minmax(0, 1fr); } }
   .card {
     background: var(--card); border: 1px solid var(--border); border-radius: 16px;
-    padding: 1.35rem; backdrop-filter: blur(12px);
+    padding: 1.35rem;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 8px 24px rgba(0, 0, 0, 0.22);
     display: flex; flex-direction: column; justify-content: space-between;
+    contain: layout style;
+    min-width: 0;
   }
   .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem; }
   .card-title { font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
@@ -59,26 +72,77 @@
   .metric-val { font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; }
   .metric-sub { font-size: 0.82rem; color: var(--muted); margin-top: 0.3rem; font-variant-numeric: tabular-nums; }
   .bar-bg { width: 100%; height: 6px; background: rgba(255,255,255,0.09); border-radius: 99px; margin-top: 0.9rem; overflow: hidden; }
-  .bar-fill { height: 100%; background: var(--accent); border-radius: 99px; transition: width 0.5s ease, background 0.5s ease; }
+  .bar-fill {
+    width: 100%; height: 100%; background: var(--accent); border-radius: 99px;
+    transform: scaleX(0); transform-origin: left center;
+    transition: transform 0.45s ease, background-color 0.45s ease;
+    will-change: transform;
+  }
   .sparkline { width: 100%; height: 34px; margin-top: 0.65rem; display: block; overflow: visible; }
   .net-row { display: flex; justify-content: space-between; align-items: baseline; margin-top: 0.25rem; }
   .net-label { font-size: 0.78rem; color: var(--muted); }
   .net-num { font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
   th { text-align: left; color: var(--muted); font-weight: 500; padding-bottom: 0.65rem; border-bottom: 1px solid var(--border); font-size: 0.76rem; text-transform: uppercase; }
-  td { padding: 0.58rem 0; border-bottom: 1px solid rgba(255,255,255,0.03); font-variant-numeric: tabular-nums; }
-  .badge { padding: 2px 7px; border-radius: 6px; font-size: 0.73rem; background: rgba(16, 185, 129, 0.15); color: var(--green); white-space: nowrap; }
+  td { padding: 0.58rem 0.5rem 0.58rem 0; border-bottom: 1px solid rgba(255,255,255,0.03); font-variant-numeric: tabular-nums; }
+  td:last-child, th:last-child { padding-right: 0; }
+  .badge {
+    display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle;
+    padding: 2px 7px; border-radius: 6px; font-size: 0.73rem;
+    background: rgba(16, 185, 129, 0.15); color: var(--green); white-space: nowrap;
+  }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; }
+  .sub-image { font-size: 0.72rem; color: var(--muted); word-break: break-word; overflow-wrap: anywhere; }
+  .empty-row { color: var(--muted); }
+  .docker-table td.docker-cpu,
+  .docker-table td.docker-mem { white-space: nowrap; }
+  .proc-table { table-layout: fixed; }
+  .proc-table th.col-pid, .proc-table td.col-pid { width: 4.8rem; white-space: nowrap; }
+  .proc-table th.col-num, .proc-table td.col-num { width: 3.8rem; text-align: right; white-space: nowrap; }
+  .proc-table td.col-cmd { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  @media (max-width: 640px) {
+    body { padding: 1rem; }
+    header { margin-bottom: 1.25rem; }
+    .grid-metrics, .grid-tables { gap: 1rem; }
+    .grid-metrics { margin-bottom: 1rem; }
+    .card { padding: 1rem; border-radius: 14px; }
+    .docker-table, .docker-table tbody { display: block; width: 100%; }
+    .docker-table thead { display: none; }
+    .docker-table tbody tr {
+      display: flex; flex-wrap: wrap; align-items: center;
+      gap: 0.35rem 0.65rem; padding: 0.72rem 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    .docker-table tbody tr:first-child { padding-top: 0.15rem; }
+    .docker-table tbody tr:last-child { border-bottom: none; padding-bottom: 0; }
+    .docker-table td { display: block; padding: 0; border: none; min-width: 0; }
+    .docker-table td.docker-name { order: 1; flex: 1 0 100%; }
+    .docker-table td.docker-status { order: 2; margin-right: auto; max-width: 100%; }
+    .docker-table td.docker-cpu { order: 3; font-size: 0.75rem; }
+    .docker-table td.docker-mem { order: 4; font-size: 0.75rem; }
+    .docker-table td.docker-cpu::before { content: "CPU "; color: var(--muted); font-size: 0.68rem; }
+    .docker-table td.docker-mem::before { content: "MEM "; color: var(--muted); font-size: 0.68rem; }
+    .docker-table td.empty-row { flex: 1 0 100%; }
+    .proc-table { font-size: 0.8rem; }
+    .proc-table th.col-pid, .proc-table td.col-pid { width: 4.3rem; }
+    .proc-table th.col-num, .proc-table td.col-num { width: 3.4rem; }
+  }
 </style>
 </head>
 <body>
 <div class="container">
   <header>
     <div class="header-left">
-      <h1>NODE TELEMETRY</h1>
+      <div class="brand">
+        <img src="/favicon.svg" alt="" class="brand-icon" width="28" height="28">
+        <h1>NODE TELEMETRY</h1>
+      </div>
+      <span class="host-badge mono" id="host-badge"></span>
       <div class="sys-meta" id="sys-meta">Uptime: -- | Load: --</div>
     </div>
-    <div class="status-dot" id="conn-status">LIVE</div>
+    <div class="status-dot" id="conn-status">CONNECTING...</div>
   </header>
 
   <div class="grid-metrics">
@@ -86,17 +150,24 @@
     <div class="card">
       <div>
         <div class="card-header">
-          <span class="card-title">CPU & Thermal</span>
+          <span class="card-title">CPU &amp; Thermal</span>
           <span class="pill" id="temp-pill">--°C</span>
         </div>
         <div class="metric-val" id="cpu-val">--%</div>
         <div class="metric-sub">60s Utilization Trend</div>
       </div>
       <div>
-        <svg class="sparkline" viewBox="0 0 200 34" preserveAspectRatio="none">
+        <svg class="sparkline" viewBox="0 0 200 34" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="cpu-grad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.28"/>
+              <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <polygon id="cpu-area" fill="url(#cpu-grad)" points="" />
           <polyline id="cpu-spark" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="" />
         </svg>
-        <div class="bar-bg"><div class="bar-fill" id="cpu-bar" style="width: 0%"></div></div>
+        <div class="bar-bg"><div class="bar-fill" id="cpu-bar"></div></div>
       </div>
     </div>
 
@@ -109,7 +180,7 @@
         <div class="metric-val" id="mem-val">--%</div>
         <div class="metric-sub" id="mem-sub">-- / -- GB</div>
       </div>
-      <div class="bar-bg"><div class="bar-fill" id="mem-bar" style="width: 0%"></div></div>
+      <div class="bar-bg"><div class="bar-fill" id="mem-bar"></div></div>
     </div>
 
     <!-- Disk -->
@@ -121,19 +192,19 @@
         <div class="metric-val" id="disk-val">--%</div>
         <div class="metric-sub" id="disk-sub">-- / -- GB</div>
       </div>
-      <div class="bar-bg"><div class="bar-fill" id="disk-bar" style="width: 0%"></div></div>
+      <div class="bar-bg"><div class="bar-fill" id="disk-bar"></div></div>
     </div>
 
     <!-- Battery & Health -->
     <div class="card">
       <div>
         <div class="card-header">
-          <span class="card-title">Battery & Power</span>
+          <span class="card-title">Battery &amp; Power</span>
         </div>
         <div class="metric-val" id="bat-val">--%</div>
         <div class="metric-sub" id="bat-sub">Checking...</div>
       </div>
-      <div class="bar-bg"><div class="bar-fill" id="bat-bar" style="width: 0%"></div></div>
+      <div class="bar-bg"><div class="bar-fill" id="bat-bar"></div></div>
     </div>
 
     <!-- Network Throughput + Sparkline -->
@@ -152,9 +223,9 @@
           <span class="net-num" style="color: var(--purple)" id="net-tx">0.00</span>
         </div>
       </div>
-      <svg class="sparkline" viewBox="0 0 200 34" preserveAspectRatio="none">
-        <polyline id="net-rx-spark" fill="none" stroke="var(--accent)" stroke-width="2" points="" />
-        <polyline id="net-tx-spark" fill="none" stroke="var(--purple)" stroke-width="2" points="" />
+      <svg class="sparkline" viewBox="0 0 200 34" preserveAspectRatio="none" aria-hidden="true">
+        <polyline id="net-rx-spark" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="" />
+        <polyline id="net-tx-spark" fill="none" stroke="var(--purple)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="" />
       </svg>
     </div>
   </div>
@@ -165,133 +236,230 @@
         <span class="card-title">Docker Containers</span>
         <span class="pill" id="docker-count">0 active</span>
       </div>
-      <table>
-        <thead><tr><th>Name</th><th>CPU</th><th>Mem</th><th>Status</th></tr></thead>
-        <tbody id="docker-list"></tbody>
-      </table>
+      <div class="table-wrap">
+        <table class="docker-table">
+          <thead><tr><th>Name</th><th>CPU</th><th>Mem</th><th>Status</th></tr></thead>
+          <tbody id="docker-list"></tbody>
+        </table>
+      </div>
     </div>
 
     <div class="card" style="justify-content: flex-start;">
       <div class="card-header" style="margin-bottom: 1rem;">
         <span class="card-title">Top Processes (CPU)</span>
       </div>
-      <table>
-        <thead><tr><th>PID</th><th>Command</th><th>CPU%</th><th>MEM%</th></tr></thead>
-        <tbody id="proc-list"></tbody>
-      </table>
+      <div class="table-wrap">
+        <table class="proc-table">
+          <thead><tr><th class="col-pid">PID</th><th>Command</th><th class="col-num">CPU%</th><th class="col-num">MEM%</th></tr></thead>
+          <tbody id="proc-list"></tbody>
+        </table>
+      </div>
     </div>
   </div>
 </div>
 
 <script>
-  const evtSource = new EventSource('/stream');
+(() => {
   const MAX_POINTS = 30;
   const cpuHistory = [];
   const rxHistory = [];
   const txHistory = [];
 
-  const updateSparkline = (elId, data, fixedMax = null) => {
-    const el = document.getElementById(elId);
-    if (data.length < 2) return;
-    const maxVal = fixedMax !== null ? fixedMax : Math.max(...data, 1);
-    const points = data.map((v, i) => {
-      const x = (i / (MAX_POINTS - 1)) * 200;
-      const y = 32 - (Math.min(v, maxVal) / maxVal) * 30;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    }).join(' ');
-    el.setAttribute('points', points);
+  // Cache all DOM nodes once to avoid repeated lookups on every tick
+  const dom = {
+    hostBadge: document.getElementById('host-badge'),
+    sysMeta: document.getElementById('sys-meta'),
+    connStatus: document.getElementById('conn-status'),
+    tempPill: document.getElementById('temp-pill'),
+    cpuVal: document.getElementById('cpu-val'),
+    cpuBar: document.getElementById('cpu-bar'),
+    cpuSpark: document.getElementById('cpu-spark'),
+    cpuArea: document.getElementById('cpu-area'),
+    memVal: document.getElementById('mem-val'),
+    memSub: document.getElementById('mem-sub'),
+    memBar: document.getElementById('mem-bar'),
+    diskVal: document.getElementById('disk-val'),
+    diskSub: document.getElementById('disk-sub'),
+    diskBar: document.getElementById('disk-bar'),
+    batVal: document.getElementById('bat-val'),
+    batSub: document.getElementById('bat-sub'),
+    batBar: document.getElementById('bat-bar'),
+    netRx: document.getElementById('net-rx'),
+    netTx: document.getElementById('net-tx'),
+    netRxSpark: document.getElementById('net-rx-spark'),
+    netTxSpark: document.getElementById('net-tx-spark'),
+    dockerCount: document.getElementById('docker-count'),
+    dockerList: document.getElementById('docker-list'),
+    procList: document.getElementById('proc-list'),
   };
 
-  const setBar = (id, pct, invert = false) => {
-    const el = document.getElementById(id);
-    el.style.width = Math.min(pct, 100) + '%';
-    if (!invert) {
-      el.style.background = pct > 85 ? 'var(--red)' : pct > 65 ? 'var(--amber)' : 'var(--accent)';
-    } else {
-      el.style.background = pct < 20 ? 'var(--red)' : pct < 40 ? 'var(--amber)' : 'var(--green)';
+  const escapeMap = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  const escapeHtml = (str) => String(str).replace(/[&<>"']/g, (ch) => escapeMap[ch]);
+
+  let lastDockerHtml = '';
+  let lastProcHtml = '';
+  let knownHost = '';
+  let latestPayload = null;
+  let rafPending = false;
+
+  const pushHistory = (arr, val) => {
+    arr.push(val);
+    if (arr.length > MAX_POINTS) arr.shift();
+  };
+
+  const updateSparkline = (polyEl, data, fixedMax = null, areaEl = null) => {
+    if (data.length < 2) {
+      polyEl.setAttribute('points', '');
+      if (areaEl) areaEl.setAttribute('points', '');
+      return;
+    }
+    const maxVal = fixedMax !== null ? fixedMax : Math.max(...data, 1);
+    const step = 200 / (MAX_POINTS - 1);
+    const pts = new Array(data.length);
+    for (let i = 0; i < data.length; i++) {
+      const x = (i * step).toFixed(1);
+      const y = (32 - (Math.min(Math.max(data[i], 0), maxVal) / maxVal) * 30).toFixed(1);
+      pts[i] = `${x},${y}`;
+    }
+    const joined = pts.join(' ');
+    polyEl.setAttribute('points', joined);
+    if (areaEl) {
+      const lastX = ((data.length - 1) * step).toFixed(1);
+      areaEl.setAttribute('points', `0,34 ${joined} ${lastX},34`);
     }
   };
 
-  evtSource.onmessage = (e) => {
-    const d = JSON.parse(e.data);
+  const setBar = (el, pct, invert = false) => {
+    const clamped = Math.max(0, Math.min(pct, 100));
+    el.style.transform = `scaleX(${(clamped / 100).toFixed(4)})`;
+    if (!invert) {
+      el.style.backgroundColor = clamped > 85 ? 'var(--red)' : clamped > 65 ? 'var(--amber)' : 'var(--accent)';
+    } else {
+      el.style.backgroundColor = clamped < 20 ? 'var(--red)' : clamped < 40 ? 'var(--amber)' : 'var(--green)';
+    }
+  };
 
-    // System Meta
-    document.getElementById('sys-meta').textContent = `Uptime: ${d.sys.uptime}  |  Load: ${d.sys.load}`;
+  const render = (d) => {
+    // Hostname & System Meta
+    if (d.sys.hostname && d.sys.hostname !== knownHost) {
+      knownHost = d.sys.hostname;
+      dom.hostBadge.textContent = knownHost;
+      dom.hostBadge.style.display = 'inline-block';
+      document.title = `${knownHost} — Node Telemetry`;
+    }
+    dom.sysMeta.textContent = `Uptime: ${d.sys.uptime}  |  Load: ${d.sys.load}`;
 
     // CPU & Temp
-    document.getElementById('cpu-val').textContent = d.cpu.toFixed(1) + '%';
-    setBar('cpu-bar', d.cpu);
-    cpuHistory.push(d.cpu);
-    if (cpuHistory.length > MAX_POINTS) cpuHistory.shift();
-    updateSparkline('cpu-spark', cpuHistory, 100);
+    dom.cpuVal.textContent = d.cpu.toFixed(1) + '%';
+    setBar(dom.cpuBar, d.cpu);
+    updateSparkline(dom.cpuSpark, cpuHistory, 100, dom.cpuArea);
 
-    const tempEl = document.getElementById('temp-pill');
     if (d.temp !== null) {
-      tempEl.textContent = d.temp.toFixed(1) + '°C';
-      tempEl.style.color = d.temp > 80 ? 'var(--red)' : d.temp > 65 ? 'var(--amber)' : 'var(--green)';
+      dom.tempPill.textContent = d.temp.toFixed(1) + '°C';
+      dom.tempPill.style.color = d.temp > 80 ? 'var(--red)' : d.temp > 65 ? 'var(--amber)' : 'var(--green)';
     } else {
-      tempEl.textContent = 'N/A';
+      dom.tempPill.textContent = 'N/A';
+      dom.tempPill.style.color = 'var(--muted)';
     }
 
     // Memory
-    document.getElementById('mem-val').textContent = d.mem.percent.toFixed(1) + '%';
-    document.getElementById('mem-sub').textContent = `${d.mem.used_gb} GB / ${d.mem.total_gb} GB`;
-    setBar('mem-bar', d.mem.percent);
+    dom.memVal.textContent = d.mem.percent.toFixed(1) + '%';
+    dom.memSub.textContent = `${d.mem.used_gb} GB / ${d.mem.total_gb} GB`;
+    setBar(dom.memBar, d.mem.percent);
 
     // Disk
-    document.getElementById('disk-val').textContent = d.disk.percent.toFixed(1) + '%';
-    document.getElementById('disk-sub').textContent = `${d.disk.used_gb} GB / ${d.disk.total_gb} GB`;
-    setBar('disk-bar', d.disk.percent);
+    dom.diskVal.textContent = d.disk.percent.toFixed(1) + '%';
+    dom.diskSub.textContent = `${d.disk.used_gb} GB / ${d.disk.total_gb} GB`;
+    setBar(dom.diskBar, d.disk.percent);
 
     // Battery
     if (d.battery) {
-      document.getElementById('bat-val').textContent = d.battery.capacity + '%';
-      document.getElementById('bat-sub').textContent = `Status: ${d.battery.status}`;
-      setBar('bat-bar', d.battery.capacity, true);
+      dom.batVal.textContent = d.battery.capacity + '%';
+      const healthTxt = d.battery.health !== null && d.battery.health !== undefined
+        ? ` · Health: ${d.battery.health}%`
+        : '';
+      dom.batSub.textContent = `${d.battery.status}${healthTxt}`;
+      setBar(dom.batBar, d.battery.capacity, true);
     } else {
-      document.getElementById('bat-val').textContent = 'AC';
-      document.getElementById('bat-sub').textContent = 'Direct Power';
-      setBar('bat-bar', 100, true);
+      dom.batVal.textContent = 'AC';
+      dom.batSub.textContent = 'Direct Power';
+      setBar(dom.batBar, 100, true);
     }
 
     // Network
-    document.getElementById('net-rx').textContent = d.net.rx_mbps.toFixed(2);
-    document.getElementById('net-tx').textContent = d.net.tx_mbps.toFixed(2);
-    rxHistory.push(d.net.rx_mbps);
-    txHistory.push(d.net.tx_mbps);
-    if (rxHistory.length > MAX_POINTS) rxHistory.shift();
-    if (txHistory.length > MAX_POINTS) txHistory.shift();
+    dom.netRx.textContent = d.net.rx_mbps.toFixed(2);
+    dom.netTx.textContent = d.net.tx_mbps.toFixed(2);
     const netMax = Math.max(...rxHistory, ...txHistory, 1);
-    updateSparkline('net-rx-spark', rxHistory, netMax);
-    updateSparkline('net-tx-spark', txHistory, netMax);
+    updateSparkline(dom.netRxSpark, rxHistory, netMax);
+    updateSparkline(dom.netTxSpark, txHistory, netMax);
 
-    // Docker
-    document.getElementById('docker-count').textContent = `${d.docker.length} active`;
-    document.getElementById('docker-list').innerHTML = d.docker.length
-      ? d.docker.map(c => `
-          <tr>
-            <td><strong>${c.name}</strong><div style="font-size:0.72rem;color:var(--muted)">${c.image}</div></td>
-            <td class="mono">${c.cpu}</td>
-            <td class="mono">${c.mem}</td>
-            <td><span class="badge">${c.status}</span></td>
-          </tr>`).join('')
-      : '<tr><td colspan="4" style="color:var(--muted)">No active containers</td></tr>';
+    // Docker (skip DOM rebuild when unchanged)
+    dom.dockerCount.textContent = `${d.docker.length} active`;
+    const dockerHtml = d.docker.length
+      ? d.docker.map((c) => `<tr><td class="docker-name"><strong>${escapeHtml(c.name)}</strong><div class="sub-image">${escapeHtml(c.image)}</div></td><td class="docker-cpu mono">${escapeHtml(c.cpu)}</td><td class="docker-mem mono">${escapeHtml(c.mem)}</td><td class="docker-status"><span class="badge">${escapeHtml(c.status)}</span></td></tr>`).join('')
+      : '<tr><td colspan="4" class="empty-row">No active containers</td></tr>';
+    if (dockerHtml !== lastDockerHtml) {
+      lastDockerHtml = dockerHtml;
+      dom.dockerList.innerHTML = dockerHtml;
+    }
 
-    // Processes
-    document.getElementById('proc-list').innerHTML = d.processes
-      .map(p => `<tr><td class="mono" style="color:var(--muted)">${p.pid}</td><td>${p.name}</td><td class="mono">${p.cpu}%</td><td class="mono">${p.mem}%</td></tr>`).join('');
+    // Processes (skip DOM rebuild when unchanged)
+    const procHtml = d.processes
+      .map((p) => `<tr><td class="col-pid mono" style="color:var(--muted)">${escapeHtml(p.pid)}</td><td class="col-cmd">${escapeHtml(p.name)}</td><td class="col-num mono">${escapeHtml(p.cpu)}%</td><td class="col-num mono">${escapeHtml(p.mem)}%</td></tr>`)
+      .join('');
+    if (procHtml !== lastProcHtml) {
+      lastProcHtml = procHtml;
+      dom.procList.innerHTML = procHtml;
+    }
   };
 
-  evtSource.onerror = () => {
-    const st = document.getElementById('conn-status');
-    st.textContent = 'RECONNECTING...';
-    st.style.color = 'var(--amber)';
+  const scheduleRender = () => {
+    if (document.hidden || rafPending || !latestPayload) return;
+    rafPending = true;
+    requestAnimationFrame(() => {
+      rafPending = false;
+      if (latestPayload && !document.hidden) {
+        render(latestPayload);
+      }
+    });
   };
-  evtSource.onopen = () => {
-    const st = document.getElementById('conn-status');
-    st.textContent = 'LIVE';
-    st.style.color = 'var(--green)';
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && latestPayload) {
+      scheduleRender();
+    }
+  });
+
+  const setStatus = (label, colorVar) => {
+    dom.connStatus.textContent = label;
+    dom.connStatus.style.color = colorVar;
   };
+
+  const evtSource = new EventSource('/stream');
+
+  // Pre-populate sparklines immediately from server ring buffer
+  evtSource.addEventListener('init', (e) => {
+    const h = JSON.parse(e.data);
+    cpuHistory.length = 0;
+    rxHistory.length = 0;
+    txHistory.length = 0;
+    if (Array.isArray(h.cpu)) cpuHistory.push(...h.cpu.slice(-MAX_POINTS));
+    if (Array.isArray(h.rx)) rxHistory.push(...h.rx.slice(-MAX_POINTS));
+    if (Array.isArray(h.tx)) txHistory.push(...h.tx.slice(-MAX_POINTS));
+  });
+
+  evtSource.onmessage = (e) => {
+    const d = JSON.parse(e.data);
+    pushHistory(cpuHistory, d.cpu);
+    pushHistory(rxHistory, d.net.rx_mbps);
+    pushHistory(txHistory, d.net.tx_mbps);
+    latestPayload = d;
+    scheduleRender();
+  };
+
+  evtSource.onerror = () => setStatus('RECONNECTING...', 'var(--amber)');
+  evtSource.onopen = () => setStatus('LIVE', 'var(--green)');
+})();
 </script>
 </body>
 </html>
