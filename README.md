@@ -42,7 +42,7 @@ flowchart LR
 ## ファイル構成
 
 ```text
-server-monitoring/
+server-telemetry/
 ├── monitor.py      # HTTP/SSE サーバ・メトリクス収集・キャッシュ実装
 ├── index.html      # 監視ダッシュボード UI (HTML/CSS/JS 単一ファイル)
 ├── favicon.svg     # ベクターファビコン
