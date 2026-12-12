@@ -79,3 +79,9 @@ python3 monitor.py
 # 例: ポート 9000・1 秒間隔で起動
 python3 monitor.py --host 127.0.0.1 --port 9000 --interval 1.0
 ```
+
+---
+
+## ライセンス
+
+[MIT License](LICENSE)
