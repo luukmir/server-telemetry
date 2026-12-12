@@ -1,4 +1,4 @@
-# Server Monitoring (`server-monitoring`)
+# Server Telemetry (`server-telemetry`)
 
 **Python 標準ライブラリのみ（外部依存ゼロ）** で動作する、Linux サーバ向けの超軽量リアルタイム監視ダッシュボード（Node Telemetry）です。
 
